@@ -34,11 +34,11 @@ class Settings(BaseSettings):
         "https://drive.usercontent.google.com/download"
         "?id=1iq2RUf8qGFEAk1g8wQntP3habOnR3fXF&export=download&confirm=t"
     )
+    # Optional LLM scorer. Off by default because it costs money per call.
+    # The API key is read from ANTHROPIC_API_KEY by the client library.
     llm_scorer_enabled: bool = False
-    llm_provider: str = "anthropic"
-    llm_model: str = ""
-    llm_api_key: str = ""
-    llm_base_url: str = ""
+    llm_model: str = "claude-opus-5-5"
+    llm_effort: str = "low"
     llm_max_documents: int = 50
 
     # Evaluation
@@ -65,6 +65,11 @@ class Settings(BaseSettings):
                 return json.loads(value)
             return [part.strip() for part in value.split(",") if part.strip()]
         return value
+
+    @field_validator("llm_model", mode="before")
+    @classmethod
+    def _default_model_when_blank(cls, value: object) -> object:
+        return value or "claude-opus-5-5"
 
     @field_validator("database_url")
     @classmethod
