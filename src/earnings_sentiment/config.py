@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     # Scoring
     finbert_model: str = "ProsusAI/finbert"
     finbert_batch_size: int = 32
+    # Where downloaded model weights are kept.
+    model_dir: Path = Path("models")
     lm_dictionary_url: str = (
         "https://drive.usercontent.google.com/download"
         "?id=1iq2RUf8qGFEAk1g8wQntP3habOnR3fXF&export=download&confirm=t"
