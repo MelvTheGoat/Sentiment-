@@ -8,6 +8,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.11,<3.12"
 dependencies = [
     "beautifulsoup4>=4.15.0",
+    "fastapi>=0.168.1",
     "httpx>=0.29.0",
     "lxml>=6.2.1",
     "numpy>=2.4.6",
@@ -16,8 +17,17 @@ dependencies = [
     "pydantic-settings>=2.16.4",
     "sqlalchemy>=2.1.10",
     "typer>=0.29.3",
+    "uvicorn[standard]>=0.57.0",
     "yfinance>=1.8.0",
 ]
+
+[project.optional-dependencies]
+# FinBERT needs PyTorch. The CPU-only build is much smaller.
+finbert = ["torch>=2.4", "transformers>=4.44"]
+# The optional LLM scorer.
+llm = ["anthropic>=2.21"]
+# Charts for the results report.
+report = ["matplotlib>=3.9"]
 
 [project.scripts]
 earnings-sentiment = "earnings_sentiment.cli:app"
@@ -28,6 +38,17 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.7",
 ]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [build-system]
 requires = ["hatchling"]
