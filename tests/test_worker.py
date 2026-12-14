@@ -23,3 +23,34 @@ def test_next_run_accepts_utc_clock():
 def test_collection_starts_at_history_when_empty(session):
     settings = Settings(_env_file=None, history_start="2022-01-01")
     assert collection_start(session, settings).isoformat() == "2022-01-01"
+
+
+def test_run_once_keeps_going_when_a_step_fails(tmp_path, monkeypatch):
+    from earnings_sentiment import pipeline, worker
+    from earnings_sentiment.db import session as db_session
+
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/w.db")
+    db_session.get_engine.cache_clear()
+    from earnings_sentiment.config import get_settings
+
+    get_settings.cache_clear()
+
+    def collect(session, settings, source, start):
+        if source == "fed":
+            raise RuntimeError("Fed site down")
+        return 3
+
+    monkeypatch.setattr(pipeline, "ensure_companies", lambda session, settings: 0)
+    monkeypatch.setattr(pipeline, "collect_documents", collect)
+    monkeypatch.setattr(pipeline, "collect_prices", lambda session, start: 10)
+    monkeypatch.setattr(worker, "enabled_scorers", lambda settings: [])
+    try:
+        report = worker.run_once(Settings(_env_file=None))
+    finally:
+        db_session.get_engine.cache_clear()
+        get_settings.cache_clear()
+    assert report.steps["sec_edgar"] == "ok (3)"
+    assert report.steps["fed"].startswith("failed")
+    assert report.steps["prices"] == "ok (10)"
+    assert report.steps["returns"].startswith("ok")
+    assert not report.ok
