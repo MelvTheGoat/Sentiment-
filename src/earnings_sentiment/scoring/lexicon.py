@@ -17,6 +17,8 @@ from pathlib import Path
 
 import httpx
 
+from earnings_sentiment.config import Settings
+
 log = logging.getLogger(__name__)
 
 _WORD = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?")
@@ -81,6 +83,11 @@ def count_words(tokens: list[str], lexicon: Lexicon) -> Counts:
         if token in lexicon.uncertainty:
             uncertain += 1
     return Counts(len(tokens), positive, negative, uncertain)
+
+
+def lexicon_path(settings: Settings) -> Path:
+    """Kept next to the model weights, so a Docker image can ship with it."""
+    return settings.model_dir / "loughran_mcdonald.csv"
 
 
 def load_lexicon(cache_path: Path, url: str) -> Lexicon:

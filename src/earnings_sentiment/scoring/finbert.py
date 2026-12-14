@@ -19,7 +19,13 @@ from earnings_sentiment.scoring.base import (
     mean,
     prepare_sentences,
 )
-from earnings_sentiment.scoring.lexicon import Lexicon, count_words, load_lexicon, tokenize
+from earnings_sentiment.scoring.lexicon import (
+    Lexicon,
+    count_words,
+    lexicon_path,
+    load_lexicon,
+    tokenize,
+)
 
 log = logging.getLogger(__name__)
 
@@ -85,9 +91,7 @@ class FinBertScorer(Scorer):
         predictor = TransformerPredictor(
             settings.finbert_model, settings.model_dir, settings.finbert_batch_size
         )
-        lexicon = load_lexicon(
-            settings.data_dir / "lexicons" / "loughran_mcdonald.csv", settings.lm_dictionary_url
-        )
+        lexicon = load_lexicon(lexicon_path(settings), settings.lm_dictionary_url)
         return cls(predictor, lexicon)
 
     def score_texts(self, texts: list[str]) -> list[DocumentScore]:

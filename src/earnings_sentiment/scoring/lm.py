@@ -9,7 +9,14 @@ from earnings_sentiment.scoring.base import (
     is_forward_looking,
     prepare_sentences,
 )
-from earnings_sentiment.scoring.lexicon import Counts, Lexicon, count_words, load_lexicon, tokenize
+from earnings_sentiment.scoring.lexicon import (
+    Counts,
+    Lexicon,
+    count_words,
+    lexicon_path,
+    load_lexicon,
+    tokenize,
+)
 
 
 def net_tone(positive: int, negative: int) -> float:
@@ -27,7 +34,7 @@ class LoughranMcDonaldScorer(Scorer):
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "LoughranMcDonaldScorer":
-        path = settings.data_dir / "lexicons" / "loughran_mcdonald.csv"
+        path = lexicon_path(settings)
         return cls(load_lexicon(path, settings.lm_dictionary_url))
 
     def score_texts(self, texts: list[str]) -> list[DocumentScore]:
