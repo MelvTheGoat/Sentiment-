@@ -1,0 +1,13 @@
+.git
+.venv
+.env
+.claude
+CLAUDE.md
+data
+models
+docs
+frontend
+tests
+**/__pycache__
+.pytest_cache
+.ruff_cache
