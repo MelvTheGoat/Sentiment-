@@ -20,6 +20,8 @@ class CompanyRef:
     ticker: str
     cik: str
     name: str
+    # Older SEC ids, for companies that re-registered (e.g. after a merger).
+    former_ciks: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

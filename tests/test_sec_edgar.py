@@ -116,3 +116,24 @@ def test_fetch_builds_record_with_acceptance_time():
 def test_filing_dataclass_is_hashable():
     f = Filing("a", "8-K", date(2024, 1, 1), datetime(2024, 1, 1, tzinfo=UTC), ("2.02",), "x")
     assert {f}
+
+
+def test_former_cik_filings_are_included():
+    import json
+
+    old_recent = {**{k: v[:1] for k, v in RECENT.items()}}
+    old_recent["accessionNumber"] = ["0001364742-23-000001"]
+    client = FakeClient(
+        {
+            "https://data.sec.gov/submissions/CIK0002012383.json": json.dumps(
+                {"filings": {"recent": RECENT, "files": []}}
+            ).encode(),
+            "https://data.sec.gov/submissions/CIK0001364742.json": json.dumps(
+                {"filings": {"recent": old_recent, "files": []}}
+            ).encode(),
+        }
+    )
+    source = SecEdgarSource(Settings(_env_file=None), client=client)
+    company = CompanyRef("BLK", "0002012383", "BlackRock", former_ciks=("0001364742",))
+    filings = source.list_earnings_filings(company, date(2024, 1, 1), None)
+    assert {f.cik for f in filings} == {"0002012383", "0001364742"}

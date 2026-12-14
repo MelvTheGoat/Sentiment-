@@ -78,6 +78,13 @@ UNIVERSE: dict[str, str] = {
 }
 
 
+# Companies that moved to a new SEC id. Their older filings sit under the old one.
+FORMER_CIKS: dict[str, tuple[str, ...]] = {
+    # BlackRock re-registered under a new holding company in October 2024.
+    "BLK": ("0001364742",),
+}
+
+
 def parse_sec_tickers(raw: str) -> dict[str, tuple[str, str]]:
     """Map ticker -> (10-digit CIK, company name) from SEC's ticker file."""
     out: dict[str, tuple[str, str]] = {}

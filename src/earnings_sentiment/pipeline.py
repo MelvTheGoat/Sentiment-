@@ -15,7 +15,7 @@ from earnings_sentiment.http import HttpClient
 from earnings_sentiment.ingest import known_external_ids, store_documents
 from earnings_sentiment.prices import refresh_prices
 from earnings_sentiment.sources import CompanyRef, get_source
-from earnings_sentiment.universe import MARKET_BENCHMARK, sync_companies
+from earnings_sentiment.universe import FORMER_CIKS, MARKET_BENCHMARK, sync_companies
 
 log = logging.getLogger(__name__)
 
@@ -36,7 +36,12 @@ def company_refs(session: Session, tickers: list[str] | None = None) -> list[Com
     query = select(Company).order_by(Company.ticker)
     if tickers:
         query = query.where(Company.ticker.in_(tickers))
-    return [CompanyRef(ticker=c.ticker, cik=c.cik, name=c.name) for c in session.scalars(query)]
+    return [
+        CompanyRef(
+            ticker=c.ticker, cik=c.cik, name=c.name, former_ciks=FORMER_CIKS.get(c.ticker, ())
+        )
+        for c in session.scalars(query)
+    ]
 
 
 def ensure_companies(session: Session, settings: Settings) -> int:

@@ -47,6 +47,8 @@ class Filing:
     accepted_at: datetime
     items: tuple[str, ...]
     primary_document: str
+    # The SEC id the filing was made under (needed to build its web address).
+    cik: str = ""
 
 
 def _rows(block: dict[str, list[Any]]) -> Iterator[dict[str, Any]]:
@@ -63,7 +65,7 @@ def parse_accepted_at(value: str) -> datetime:
     return moment.astimezone(UTC)
 
 
-def parse_filings(block: dict[str, list[Any]]) -> list[Filing]:
+def parse_filings(block: dict[str, list[Any]], cik: str = "") -> list[Filing]:
     """Turn one column-wise block of the submissions JSON into Filing rows."""
     filings = []
     for row in _rows(block):
@@ -77,6 +79,7 @@ def parse_filings(block: dict[str, list[Any]]) -> list[Filing]:
                 accepted_at=parse_accepted_at(row["acceptanceDateTime"]),
                 items=tuple(i.strip() for i in str(row.get("items") or "").split(",") if i),
                 primary_document=row.get("primaryDocument") or "",
+                cik=cik,
             )
         )
     return filings
@@ -173,20 +176,22 @@ class SecEdgarSource(DataSource):
     def list_earnings_filings(
         self, company: CompanyRef, start: date, end: date | None
     ) -> list[Filing]:
-        # The main file changes as new filings arrive, so refresh it hourly.
-        url = SUBMISSIONS_URL.format(cik=company.cik)
-        submissions = json.loads(self.client.get_text(url, max_age_seconds=ONE_HOUR))
-        filings = parse_filings(submissions["filings"]["recent"])
-        for name in older_files_needed(submissions, start):
-            older = json.loads(self.client.get_text(SUBMISSIONS_FILE_URL.format(name=name)))
-            filings.extend(parse_filings(older))
+        filings: list[Filing] = []
+        for cik in (company.cik, *company.former_ciks):
+            # The main file changes as new filings arrive, so refresh it hourly.
+            url = SUBMISSIONS_URL.format(cik=cik)
+            submissions = json.loads(self.client.get_text(url, max_age_seconds=ONE_HOUR))
+            filings.extend(parse_filings(submissions["filings"]["recent"], cik))
+            for name in older_files_needed(submissions, start):
+                older = json.loads(self.client.get_text(SUBMISSIONS_FILE_URL.format(name=name)))
+                filings.extend(parse_filings(older, cik))
         return sorted(
             (f for f in filings if is_earnings_filing(f, start, end)), key=lambda f: f.accepted_at
         )
 
     def fetch_press_release(self, company: CompanyRef, filing: Filing) -> DocumentRecord | None:
         index_url = INDEX_URL.format(
-            cik=int(company.cik),
+            cik=int(filing.cik or company.cik),
             folder=filing.accession.replace("-", ""),
             accession=filing.accession,
         )
