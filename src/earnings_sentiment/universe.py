@@ -82,6 +82,8 @@ UNIVERSE: dict[str, str] = {
 FORMER_CIKS: dict[str, tuple[str, ...]] = {
     # BlackRock re-registered under a new holding company in October 2024.
     "BLK": ("0001364742",),
+    # ExxonMobil moved to a new holding company in 2026.
+    "XOM": ("0000034088",),
 }
 
 
