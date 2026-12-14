@@ -26,5 +26,5 @@ checks that adding a future score never changes a past signal.
 
 ## Number worth sharing
 
-Every endpoint answers in under 50 ms on the full dataset, except the
+Every endpoint answers in 60 ms or less on the full dataset, except the
 scorecard (about 0.6 s), which is cached for 10 minutes.
