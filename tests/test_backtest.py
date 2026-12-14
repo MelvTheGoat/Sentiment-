@@ -91,3 +91,11 @@ def test_short_side_flips_returns():
 def test_no_trades_gives_empty_result():
     result = run_backtest({}, pd.Series({1: 0}), cost_bps=10)
     assert result.n_trades == 0
+
+
+def test_days_without_positions_count_as_cash():
+    paths = {1: [(date(2024, 8, 2), 0.01)], 2: [(date(2024, 8, 6), 0.01)]}
+    calendar = [date(2024, 8, 1), date(2024, 8, 2), date(2024, 8, 5), date(2024, 8, 6)]
+    result = run_backtest(paths, pd.Series({1: 1, 2: 1}), cost_bps=0, calendar=calendar)
+    assert list(result.daily_returns.index) == calendar[1:]
+    assert result.daily_returns[date(2024, 8, 5)] == 0.0

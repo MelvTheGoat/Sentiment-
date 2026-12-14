@@ -105,7 +105,11 @@ def run_backtest(
     paths: dict[int, list[tuple[date, float]]],
     sides: pd.Series,
     cost_bps: float,
+    calendar: list[date] | None = None,
 ) -> BacktestResult:
+    """Run the strategy. `calendar` lists every trading day: days with no open
+    position count as a 0% return (money sits in cash), which matters for
+    volatility and Sharpe."""
     cost = cost_bps / 10_000
     by_day: dict[date, list[float]] = {}
     trade_returns = []
@@ -128,6 +132,10 @@ def run_backtest(
         nan = float("nan")
         return BacktestResult(empty, 0, nan, nan, 0.0, nan, nan, nan, nan)
     daily = pd.Series({day: float(np.mean(v)) for day, v in by_day.items()}).sort_index()
+    if calendar is not None:
+        first, last = daily.index[0], daily.index[-1]
+        days = [d for d in calendar if first <= d <= last]
+        daily = daily.reindex(days, fill_value=0.0)
     return summarize(daily, trade_returns)
 
 
