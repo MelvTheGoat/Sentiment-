@@ -19,6 +19,9 @@ dependencies = [
     "yfinance>=1.8.0",
 ]
 
+[project.scripts]
+earnings-sentiment = "earnings_sentiment.cli:app"
+
 [dependency-groups]
 dev = [
     "pre-commit>=4.7.0",
