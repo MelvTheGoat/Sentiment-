@@ -60,5 +60,130 @@ def backfill(
             typer.echo(f"Price rows saved: {rows}")
 
 
+@app.command()
+def score(
+    scorer: Annotated[
+        list[str] | None,
+        typer.Option(
+            help="Scorers to run: lm, finbert, llm. Default: lm and finbert (+llm if on)."
+        ),
+    ] = None,
+    doc_type: Annotated[
+        list[str] | None, typer.Option(help="Only these document types, e.g. earnings_release.")
+    ] = None,
+    limit: Annotated[int | None, typer.Option(help="Score at most this many documents.")] = None,
+    rescore: Annotated[bool, typer.Option(help="Score again even if already scored.")] = False,
+) -> None:
+    """Score documents that have not been scored yet."""
+    from earnings_sentiment.scoring.registry import enabled_scorers, get_scorer
+    from earnings_sentiment.scoring.runner import score_documents
+
+    settings = get_settings()
+    init_db()
+    for name in scorer or enabled_scorers(settings):
+        cap = limit
+        if name == "llm":
+            cap = min(limit or settings.llm_max_documents, settings.llm_max_documents)
+        with session_scope() as session:
+            count = score_documents(
+                session, get_scorer(name, settings), doc_type, limit=cap, rescore=rescore
+            )
+        typer.echo(f"{name}: scored {count} documents")
+
+
+@app.command()
+def evaluate(
+    scorer: Annotated[
+        list[str] | None, typer.Option(help="Scorers to evaluate. Default: all with scores.")
+    ] = None,
+    report: Annotated[bool, typer.Option(help="Write docs/results.md and charts.")] = True,
+) -> None:
+    """Measure how well each scorer predicted returns, and update stored returns."""
+    import json
+
+    from earnings_sentiment.evaluation.dataset import update_event_returns
+    from earnings_sentiment.evaluation.runner import evaluate as run_evaluation
+    from earnings_sentiment.scoring.registry import SCORER_NAMES
+
+    settings = get_settings()
+    init_db()
+    with session_scope() as session:
+        stored = update_event_returns(session)
+        typer.echo(f"Stored {stored} event return rows")
+        results = run_evaluation(session, list(scorer or SCORER_NAMES), settings.trading_cost_bps)
+    out = settings.data_dir / "results.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(results.to_dict(), indent=2, default=str))
+    typer.echo(f"Saved {out}")
+    if report:
+        from earnings_sentiment.evaluation.report import write_report
+
+        path = write_report(results)
+        typer.echo(f"Wrote {path}")
+
+
+@app.command()
+def prices(start: Start = None) -> None:
+    """Download daily prices for every company and SPY."""
+    from earnings_sentiment import pipeline
+
+    settings = get_settings()
+    init_db()
+    with session_scope() as session:
+        rows = pipeline.collect_prices(session, date.fromisoformat(start or settings.history_start))
+    typer.echo(f"Price rows saved: {rows}")
+
+
+@app.command()
+def update() -> None:
+    """Run the daily job once: new filings, prices, scores and returns."""
+    from earnings_sentiment.worker import run_once
+
+    report = run_once(get_settings())
+    for step, outcome in report.steps.items():
+        typer.echo(f"{step}: {outcome}")
+    if not report.ok:
+        raise typer.Exit(code=1)
+
+
+@app.command()
+def worker() -> None:
+    """Run the daily job now and then every day at WORKER_RUN_AT (New York time)."""
+    from earnings_sentiment.worker import run_forever
+
+    run_forever(get_settings())
+
+
+@app.command()
+def serve(
+    host: Annotated[str, typer.Option(help="Address to listen on.")] = "0.0.0.0",
+    port: Annotated[int | None, typer.Option(help="Port. Default: the PORT variable.")] = None,
+) -> None:
+    """Start the API server."""
+    import uvicorn
+
+    settings = get_settings()
+    init_db()
+    uvicorn.run(
+        "earnings_sentiment.api.app:app",
+        host=host,
+        port=port or settings.port,
+        proxy_headers=True,
+        forwarded_allow_ips="*",
+    )
+
+
+@app.command("download-models")
+def download_models() -> None:
+    """Download FinBERT weights and the word list ahead of time."""
+    from earnings_sentiment.scoring.finbert import download_model
+    from earnings_sentiment.scoring.lexicon import lexicon_path, load_lexicon
+
+    settings = get_settings()
+    download_model(settings)
+    load_lexicon(lexicon_path(settings), settings.lm_dictionary_url)
+    typer.echo("Models ready.")
+
+
 if __name__ == "__main__":
     app()
