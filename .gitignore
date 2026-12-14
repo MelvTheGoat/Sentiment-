@@ -1,0 +1,30 @@
+# Local tooling and private notes
+.claude/
+CLAUDE.md
+
+# Secrets
+.env
+
+# Downloaded data and model files
+data/
+models/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
