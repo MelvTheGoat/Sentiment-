@@ -6,7 +6,18 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11,<3.12"
-dependencies = []
+dependencies = [
+    "beautifulsoup4>=4.15.0",
+    "httpx>=0.29.0",
+    "lxml>=6.2.1",
+    "numpy>=2.4.6",
+    "pandas>=3.1.2",
+    "psycopg[binary]>=3.3.10",
+    "pydantic-settings>=2.16.4",
+    "sqlalchemy>=2.1.10",
+    "typer>=0.29.3",
+    "yfinance>=1.8.0",
+]
 
 [dependency-groups]
 dev = [
