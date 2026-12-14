@@ -96,6 +96,16 @@ def fomc_table(results: EvaluationResults) -> str:
     return "\n".join(lines)
 
 
+def _pyplot():  # noqa: ANN202 - returns the matplotlib.pyplot module
+    """Load matplotlib in file-only mode, so charts work on servers with no screen."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    return plt
+
+
 def _style_axes(ax) -> None:  # noqa: ANN001 - matplotlib type
     for side in ("top", "right", "left"):
         ax.spines[side].set_visible(False)
@@ -121,7 +131,7 @@ def _bar_labels(ax, bars, values: list[float]) -> None:  # noqa: ANN001
 
 
 def chart_ic(results: EvaluationResults, path: Path) -> None:
-    import matplotlib.pyplot as plt
+    plt = _pyplot()
     from matplotlib.patches import Patch
 
     scorers = [s for s in ("lm", "finbert", "llm") if s in results.n_events]
@@ -173,7 +183,7 @@ def chart_ic(results: EvaluationResults, path: Path) -> None:
 
 
 def chart_quintiles(results: EvaluationResults, scorer: str, path: Path) -> None:
-    import matplotlib.pyplot as plt
+    plt = _pyplot()
 
     panels = [
         ("reaction", 1, "First-day reaction (not tradable)"),
@@ -212,7 +222,7 @@ def chart_quintiles(results: EvaluationResults, scorer: str, path: Path) -> None
 
 
 def chart_backtest(results: EvaluationResults, path: Path) -> None:
-    import matplotlib.pyplot as plt
+    plt = _pyplot()
 
     fig, ax = plt.subplots(figsize=(8, 4.2), dpi=150)
     for i, (name, curve) in enumerate(list(results.equity_curves.items())[: len(SERIES)]):
