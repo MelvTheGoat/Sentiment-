@@ -17,7 +17,7 @@ from earnings_sentiment.db.models import Document, Event, Score
 
 TOP = 0.8
 BOTTOM = 0.2
-MIN_HISTORY = 50
+MIN_HISTORY = 100
 
 
 @dataclass(frozen=True)

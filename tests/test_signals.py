@@ -13,13 +13,14 @@ def test_side_needs_history():
 
 
 def test_percentile_uses_only_earlier_scores():
-    history = [(T0 + timedelta(days=i), i, float(i)) for i in range(100)]
+    count = MIN_HISTORY + 1
+    history = [(T0 + timedelta(days=i), i, float(i)) for i in range(count)]
     signals = compute_signals(history)
     assert signals[0].history_size == 0
-    assert signals[99].history_size == 99
+    assert signals[-1].history_size == MIN_HISTORY
     # The highest value so far is at the very top of its own history.
-    assert signals[99].percentile == 1.0
-    assert signals[99].side == "long"
+    assert signals[-1].percentile == 1.0
+    assert signals[-1].side == "long"
 
 
 def test_same_time_scores_do_not_see_each_other():

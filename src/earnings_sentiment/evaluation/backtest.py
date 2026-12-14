@@ -24,6 +24,7 @@ import pandas as pd
 
 from earnings_sentiment.evaluation.event_study import PriceBook
 from earnings_sentiment.market_time import first_tradable_day
+from earnings_sentiment.signals import BOTTOM, MIN_HISTORY
 
 TRADING_DAYS_PER_YEAR = 252
 
@@ -56,7 +57,7 @@ def holding_path(
 
 
 def signal_sides(
-    events: pd.DataFrame, feature: str, quantile: float = 0.2, min_history: int = 100
+    events: pd.DataFrame, feature: str, quantile: float = BOTTOM, min_history: int = MIN_HISTORY
 ) -> pd.Series:
     """+1 (long), -1 (short) or 0 for each event, using only earlier scores.
 
