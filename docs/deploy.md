@@ -128,3 +128,17 @@ It runs the same steps once and exits with an error code if any step failed.
 - `GET /health` returns `"status": "ok"` and non-zero counts after the first run.
 - `GET /docs` shows the interactive API docs. `GET /openapi.json` is the
   machine-readable schema for building the website.
+
+## If the word list will not download
+
+The Loughran-McDonald word list is hosted on Google Drive. Its public
+link is popular and sometimes returns "Quota exceeded". When that
+happens:
+
+- The Docker build still succeeds. The app downloads the list the first
+  time it scores, and keeps it in `MODEL_DIR`.
+- If scoring fails with "Could not download the word list", wait a day
+  and try again. Or download the CSV yourself from the authors' site
+  (search "Loughran-McDonald Master Dictionary") and set
+  `LM_DICTIONARY_URL` to your own copy. That can be a URL you control or
+  a file path inside the container.

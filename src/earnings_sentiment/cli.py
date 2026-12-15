@@ -174,14 +174,27 @@ def serve(
 
 
 @app.command("download-models")
-def download_models() -> None:
+def download_models(
+    word_list_optional: Annotated[
+        bool,
+        typer.Option(
+            help="Carry on if the word list cannot be downloaded. "
+            "The app then downloads it on first use."
+        ),
+    ] = False,
+) -> None:
     """Download FinBERT weights and the word list ahead of time."""
     from earnings_sentiment.scoring.finbert import download_model
     from earnings_sentiment.scoring.lexicon import lexicon_path, load_lexicon
 
     settings = get_settings()
     download_model(settings)
-    load_lexicon(lexicon_path(settings), settings.lm_dictionary_url)
+    try:
+        load_lexicon(lexicon_path(settings), settings.lm_dictionary_url)
+    except (RuntimeError, OSError) as error:
+        if not word_list_optional:
+            raise
+        typer.echo(f"Word list skipped, will download on first use: {error}", err=True)
     typer.echo("Models ready.")
 
 

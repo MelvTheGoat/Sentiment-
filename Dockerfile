@@ -23,7 +23,9 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --extra finbert --extra llm
 
 # Download FinBERT weights and the word list now, so the app starts fast.
-RUN /app/.venv/bin/earnings-sentiment download-models
+# The word list's public link is sometimes over its download quota; the
+# build then carries on and the app fetches the list on first use.
+RUN /app/.venv/bin/earnings-sentiment download-models --word-list-optional
 
 # ---- Runtime stage: small image, non-root user ----
 FROM python:3.11-slim AS runtime
