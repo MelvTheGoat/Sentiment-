@@ -31,9 +31,11 @@ future.
 3. **Build features.** Overall tone, uncertainty (hedging words like
    "may" or "could"), guidance tone (tone of sentences about the future),
    and tone change versus the same company's last quarter.
-4. **Evaluate.** An event study, rank correlations, top-versus-bottom
-   groups and a long-short backtest with trading costs, all compared with
-   random scores.
+4. **Evaluate.** Measure how each stock moved after its release,
+   compared with the market (an "event study"). Check whether higher
+   scores came before better moves. Replay a simple buy-the-best,
+   short-the-worst strategy with trading costs (a "backtest"). Compare
+   everything with random scores.
 5. **Serve.** A FastAPI app with events, signals and a live scorecard. A
    daily worker keeps it up to date.
 
@@ -73,10 +75,6 @@ flowchart LR
     DB --> API --> WEB
 ```
 
-## Key results
-
-Full results, with charts, are in [docs/results.md](docs/results.md).
-
 ## Words you will see
 
 - **Abnormal return**: the stock's return minus the market's (SPY) return
@@ -84,6 +82,8 @@ Full results, with charts, are in [docs/results.md](docs/results.md).
 - **Information coefficient (IC)**: the rank correlation between a score
   and the return that followed. 0 means no link; 0.02 to 0.05 is already
   useful in practice.
+- **t-stat**: how far a result is from zero, measured in units of its
+  own noise. Above 2 (or below −2) is unlikely to be luck in one test.
 - **Long-short**: buy the stocks with the best scores and sell short the
   ones with the worst, so the portfolio does not depend on the market's
   direction.
@@ -92,6 +92,32 @@ Full results, with charts, are in [docs/results.md](docs/results.md).
   a year. Above 1 is good.
 - **Look-ahead bias**: accidentally using information that was not public
   yet. The most common way backtests lie.
+
+## Key results
+
+1,227 earnings releases from 50 large US companies (2021 to 2026), scored
+by a finance word list (Loughran-McDonald) and by FinBERT.
+
+- **The scores read the news like the market does.** When FinBERT finds a
+  release more upbeat than the company's last one, the stock tends to
+  beat the market that first day (IC 0.12, t-stat 4.3). This held in
+  every year from 2021 to 2026.
+- **But you cannot trade that move.** Most releases come out when the
+  market is shut, so the price jumps at the next open. From that open
+  on, the link mostly fades (IC 0.01 to 0.04).
+- **No strategy made money after costs.** The long-short backtests lost
+  money, about as much as random scores did. The word-list tone did
+  worse than random.
+
+![IC by scorer](docs/img/ic_by_scorer.png)
+
+Blue bars are the first-day reaction. Orange bars are what you could
+actually trade. The gray band is where 95% of random scores land.
+
+![Backtest](docs/img/backtest.png)
+
+Full tables, caveats and what each number means:
+[docs/results.md](docs/results.md).
 
 ## How timing works (no peeking)
 
@@ -178,7 +204,9 @@ frontend/         website (coming later)
 - The Loughran-McDonald word lists are free for academic research.
   Commercial use needs a license from the authors. The app downloads the
   list at run time; it is not stored in this repository.
-- FinBERT (ProsusAI/finbert) is open source.
+- The FinBERT model (ProsusAI/finbert) is licensed CC BY-NC-SA 4.0:
+  free for non-commercial use only. The Docker image includes it, so the
+  same terms apply to the image. Commercial use needs a different model.
 
 ## License
 
