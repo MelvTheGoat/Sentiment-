@@ -1,3 +1,4 @@
+import httpx
 import pytest
 
 from earnings_sentiment.scoring.base import (
@@ -6,7 +7,7 @@ from earnings_sentiment.scoring.base import (
     prepare_sentences,
     strip_legal_section,
 )
-from earnings_sentiment.scoring.lexicon import Lexicon, count_words, tokenize
+from earnings_sentiment.scoring.lexicon import Lexicon, count_words, load_lexicon, tokenize
 from earnings_sentiment.scoring.lm import LoughranMcDonaldScorer, net_tone
 
 CSV = """Word,Seq_num,Negative,Positive,Uncertainty,Weak_Modal
@@ -92,3 +93,43 @@ def test_prepare_sentences_filters_noise():
     assert prepare_sentences(text) == [
         "We delivered record revenue across all of our product categories this year."
     ]
+
+
+GOOD_CSV = "Word,Positive,Negative,Uncertainty,Weak_Modal\nSTRONG,2009,0,0,0\nWEAK,0,2009,0,0\n"
+
+
+def _response(body: str, status: int = 200) -> httpx.Response:
+    return httpx.Response(status, text=body, request=httpx.Request("GET", "https://example.com"))
+
+
+def test_bad_download_is_retried_and_not_cached(tmp_path):
+    replies = [_response("<html>quota exceeded</html>"), _response("", 503), _response(GOOD_CSV)]
+    waits: list[float] = []
+    path = tmp_path / "lm.csv"
+    lexicon = load_lexicon(
+        path, "https://example.com", get=lambda _: replies.pop(0), sleep=waits.append
+    )
+    assert lexicon.positive == {"strong"}
+    assert waits == [5.0, 10.0]
+    assert "STRONG" in path.read_text()
+
+
+def test_download_gives_up_without_caching_bad_file(tmp_path):
+    path = tmp_path / "lm.csv"
+    with pytest.raises(RuntimeError, match="Could not download"):
+        load_lexicon(
+            path,
+            "https://example.com",
+            get=lambda _: _response("<html></html>"),
+            sleep=lambda _: None,
+        )
+    assert not path.exists()
+
+
+def test_word_list_can_come_from_a_local_file(tmp_path):
+    source = tmp_path / "my_copy.csv"
+    source.write_text(GOOD_CSV)
+    cache = tmp_path / "cache" / "lm.csv"
+    lexicon = load_lexicon(cache, str(source))
+    assert lexicon.negative == {"weak"}
+    assert cache.exists()

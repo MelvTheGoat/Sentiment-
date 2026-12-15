@@ -12,6 +12,8 @@ import csv
 import io
 import logging
 import re
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -90,12 +92,60 @@ def lexicon_path(settings: Settings) -> Path:
     return settings.model_dir / "loughran_mcdonald.csv"
 
 
-def load_lexicon(cache_path: Path, url: str) -> Lexicon:
-    """Read the word list from disk, downloading it first if needed."""
-    if not cache_path.exists():
-        log.info("Downloading Loughran-McDonald word list")
+DOWNLOAD_ATTEMPTS = 4
+FIRST_WAIT_SECONDS = 5.0
+
+
+def load_lexicon(
+    cache_path: Path,
+    url: str,
+    get: Callable[[str], httpx.Response] | None = None,
+    sleep: Callable[[float], None] = time.sleep,
+) -> Lexicon:
+    """Read the word list from disk, downloading it first if needed.
+
+    The file is only saved once it parses. A bad download (for example an
+    error page from the file host) is retried and never cached.
+    """
+    if cache_path.exists():
+        return Lexicon.from_csv(cache_path.read_text(encoding="utf-8", errors="replace"))
+    if not url.startswith(("http://", "https://")):
+        # A local copy, for when the public download link is over its quota.
+        raw = Path(url.removeprefix("file://")).read_text(encoding="utf-8", errors="replace")
+        lexicon = Lexicon.from_csv(raw)
         cache_path.parent.mkdir(parents=True, exist_ok=True)
-        response = httpx.get(url, follow_redirects=True, timeout=120)
-        response.raise_for_status()
-        cache_path.write_bytes(response.content)
-    return Lexicon.from_csv(cache_path.read_text(encoding="utf-8", errors="replace"))
+        cache_path.write_text(raw, encoding="utf-8")
+        return lexicon
+    fetch = get or (lambda u: httpx.get(u, follow_redirects=True, timeout=120))
+    wait = FIRST_WAIT_SECONDS
+    for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
+        log.info("Downloading Loughran-McDonald word list (try %d)", attempt)
+        response: httpx.Response | None = None
+        try:
+            response = fetch(url)
+            response.raise_for_status()
+            raw = response.content.decode("utf-8", errors="replace")
+            lexicon = Lexicon.from_csv(raw)
+        except (httpx.HTTPError, ValueError) as error:
+            log.warning("Word list download failed: %s", _describe(error, response))
+            if attempt == DOWNLOAD_ATTEMPTS:
+                raise RuntimeError(
+                    f"Could not download the word list from {url}. "
+                    "Download it by hand and save it as " + str(cache_path)
+                ) from error
+            sleep(wait)
+            wait *= 2
+            continue
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text(raw, encoding="utf-8")
+        return lexicon
+    raise AssertionError("unreachable")
+
+
+def _describe(error: Exception, response: httpx.Response | None) -> str:
+    """Say what came back, to make a failed download easy to understand."""
+    if response is not None:
+        start = response.content[:80].decode("utf-8", errors="replace").replace("\n", " ")
+        content_type = response.headers.get("content-type", "?")
+        return f"{error} (status {response.status_code}, {content_type}, starts {start!r})"
+    return str(error)
