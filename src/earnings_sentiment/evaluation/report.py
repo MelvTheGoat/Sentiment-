@@ -205,6 +205,7 @@ def chart_quintiles(results: EvaluationResults, scorer: str, path: Path) -> None
                 color=TEXT,
             )
         ax.axhline(0, color=NEUTRAL, linewidth=0.8)
+        ax.margins(y=0.18)
         ax.set_xticks(range(1, 6), ["1\nmost\nnegative", "2", "3", "4", "5\nmost\npositive"])
         ax.set_title(title, loc="left", color=TEXT, fontsize=10)
         _style_axes(ax)
@@ -221,18 +222,51 @@ def chart_quintiles(results: EvaluationResults, scorer: str, path: Path) -> None
     plt.close(fig)
 
 
+def spread_labels(positions: list[float], min_gap: float) -> list[float]:
+    """Move label heights apart so no two are closer than min_gap.
+
+    Labels that crowd together are spread evenly around their average
+    height. Labels with room to spare stay where they are.
+    """
+    order = sorted(range(len(positions)), key=lambda i: positions[i])
+    groups: list[list[int]] = []
+    for i in order:
+        groups.append([i])
+        while len(groups) > 1 and _group_bottom(groups[-1], positions, min_gap) < (
+            _group_bottom(groups[-2], positions, min_gap) + len(groups[-2]) * min_gap
+        ):
+            last = groups.pop()
+            groups[-1].extend(last)
+    result = [0.0] * len(positions)
+    for group in groups:
+        bottom = _group_bottom(group, positions, min_gap)
+        for k, i in enumerate(group):
+            result[i] = bottom + k * min_gap
+    return result
+
+
+def _group_bottom(group: list[int], positions: list[float], min_gap: float) -> float:
+    centre = sum(positions[i] for i in group) / len(group)
+    return centre - (len(group) - 1) * min_gap / 2
+
+
 def chart_backtest(results: EvaluationResults, path: Path) -> None:
     plt = _pyplot()
 
     fig, ax = plt.subplots(figsize=(8, 4.2), dpi=150)
+    ends: list[tuple[object, float]] = []
     for i, (name, curve) in enumerate(list(results.equity_curves.items())[: len(SERIES)]):
         scorer, feature = name.split(":")
         label = f"{SCORER_LABELS[scorer]}: {FEATURE_LABELS[feature].lower()}"
         values = (curve - 1) * 100
         ax.plot(list(values.index), list(values.values), color=SERIES[i], linewidth=2, label=label)
+        ends.append((values.index[-1], float(values.iloc[-1])))
+    low, high = ax.get_ylim()
+    heights = spread_labels([y for _, y in ends], min_gap=(high - low) * 0.05)
+    for (x, y), label_y in zip(ends, heights, strict=True):
         ax.annotate(
-            f"{values.iloc[-1]:+.0f}%",
-            (values.index[-1], values.iloc[-1]),
+            f"{y:+.0f}%",
+            (x, label_y),
             xytext=(4, 0),
             textcoords="offset points",
             va="center",
