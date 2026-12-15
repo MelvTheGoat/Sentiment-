@@ -56,8 +56,14 @@ earnings-sentiment evaluate --no-report   # fills in returns for the scorecard
 | Worker | 2 GB | FinBERT runs on the CPU. |
 | Postgres | smallest plan | The full dataset is under 100 MB. |
 
-The image is large (about 2 GB) because it includes PyTorch and the FinBERT
-weights. That keeps start-up fast and avoids downloads at run time.
+The image is large (about 3 GB unpacked, about 900 MB to download)
+because it includes PyTorch and the FinBERT weights. That keeps start-up
+fast and avoids downloads at run time.
+
+**License note:** the FinBERT weights (ProsusAI/finbert) are licensed
+CC BY-NC-SA 4.0, which allows non-commercial use only. If you publish
+the image or run it for a business, check those terms first. The
+Loughran-McDonald word list is free for academic use only, too.
 
 ## Host-by-host notes
 
