@@ -46,16 +46,17 @@ def find(
 
 def metrics_table(results: EvaluationResults, kind: str) -> str:
     lines = [
-        "| Scorer | Feature | Horizon | IC | IC t-stat | Top-minus-bottom "
-        "| Spread t-stat | Events |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Scorer | Feature | Horizon | IC, all events | IC, quarterly average "
+        "| IC t-stat | Top-minus-bottom | Spread t-stat | Events |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for row in results.metrics:
         if row.kind != kind:
             continue
         lines.append(
             f"| {SCORER_LABELS.get(row.scorer, row.scorer)} | {FEATURE_LABELS[row.feature]} "
-            f"| {row.horizon}d | {fmt(row.ic)} | {fmt(row.ic_t_stat, 2)} | {pct(row.spread)} "
+            f"| {row.horizon}d | {fmt(row.ic)} | {fmt(row.mean_period_ic)} "
+            f"| {fmt(row.ic_t_stat, 2)} | {pct(row.spread)} "
             f"| {fmt(row.spread_t_stat, 2)} | {row.n_obs} |"
         )
     return "\n".join(lines)
@@ -306,6 +307,12 @@ def generated_section(results: EvaluationResults, image_dir: str) -> str:
         f"Trading cost: {results.cost_bps:.0f} bp per trade, paid on entry and on exit._",
         "",
         f"![IC by scorer]({image_dir}/ic_by_scorer.png)",
+        "",
+        'How to read the tables: "IC, all events" ranks every event together. '
+        '"IC, quarterly average" computes the IC within each calendar quarter and '
+        "averages them; its t-stat says how steady that average is across quarters "
+        "(above 2 or below -2 is unlikely to be luck alone). The top-minus-bottom "
+        "gap and its t-stat are also measured within quarters.",
         "",
         "### Tradable returns (enter at the first open after the release)",
         "",
